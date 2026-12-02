@@ -217,17 +217,18 @@ def _compute_stationary_log_likelihood(samples, cov_mat, mean, prefer_iterative=
                 # iterate over batch dimension
                 batch_likelihoods = []
                 
-                scale = np.sqrt(float(variance))
+                scale = np.sqrt(float(variance.squeeze()))
                 for k in np.arange(N_samples):
                     mean_for_sample = mean_to_use[k]
                     batch_likelihoods.append(jax.scipy.stats.norm.logpdf(samples[k, i, j], loc=mean_for_sample, scale=scale))                    
                 log_likelihoods.append(np.array(batch_likelihoods).flatten())
 
-    # return average log likelihood per pixel
-    log_likelihoods = np.array(log_likelihoods) / cov_mat.shape[0]
+    # log_likelihoods holds one entry per term (the directly evaluated top-left patch and/or single pixels),
+    # each with shape (N_samples,). Sum the terms for each example, then divide by the number of pixels
+    log_likelihoods = np.sum(np.array(log_likelihoods), axis=0) / sample_size**2
     if average:
         return np.mean(log_likelihoods)
-    return log_likelihoods.flatten()
+    return log_likelihoods
 
 
 def generate_stationary_gaussian_process_samples(mean_vec, cov_mat, num_samples, sample_size=None,
